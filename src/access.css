@@ -10,3 +10,11 @@
 .access-tile-description{font-size:12px;font-weight:400}
 .access-coming-soon{font-size:11px;font-weight:500;background:#e9e9ef;color:#636579;border-radius:10px;padding:3px 8px}
 @media(max-width:640px){.top .brand{width:112px;min-width:112px;padding:0 8px}.brand .platform-logo{width:96px;height:36px}}
+
+/* Payment integrity positions, with Enterprise as a separate reporting option. */
+.access-tiles-lifecycle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:760px}
+.access-tiles-lifecycle .access-tile{width:auto;min-height:112px;align-items:flex-start;text-align:left;padding:24px 22px 20px 38px;box-shadow:none;font-size:16px}
+.access-tiles-lifecycle .access-tile-check{top:27px;left:14px}
+.access-tiles-lifecycle .access-lifecycle-description{font-size:14px;line-height:1.5;font-weight:400;color:#636579}
+.access-tiles-lifecycle .access-tile:last-child{grid-column:1/-1;min-height:96px;margin-top:8px}
+@media(max-width:640px){.access-tiles-lifecycle{grid-template-columns:1fr}.access-tiles-lifecycle .access-tile{width:100%}}
