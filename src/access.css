@@ -18,3 +18,12 @@
 .access-tiles-lifecycle .access-lifecycle-description{font-size:14px;line-height:1.5;font-weight:400;color:#636579}
 .access-tiles-lifecycle .access-tile:last-child{grid-column:1/-1;min-height:96px;margin-top:8px}
 @media(max-width:640px){.access-tiles-lifecycle{grid-template-columns:1fr}.access-tiles-lifecycle .access-tile{width:100%}}
+
+/* Four-step workspace setup with a prominent current stage. */
+.access-stepper .current button{background:#efedf9;border:1px solid #d6d2ee;border-radius:6px;padding:12px 14px}
+.access-stepper .current .access-step-circle{background:#4c498a;color:#fff;border-color:#4c498a;width:30px;height:30px;font-weight:600}
+.access-stepper .current strong{font-size:14px;font-weight:600;color:#353163}
+.access-stepper .current small{font-size:12px;color:#4c498a}
+.access-stepper .done .access-step-circle{background:#efedf9;color:#4c498a;border-color:#ccc7e5}
+.access-tile.selected{background:#f5f3fc;border-color:#4c498a;box-shadow:0 0 0 1px #4c498a}
+@media(max-width:640px){.access-stepper .current button{padding:10px 8px}.access-stepper button{white-space:normal}}
