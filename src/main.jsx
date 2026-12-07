@@ -1,1 +1,1 @@
-import React from 'react';import{createRoot}from'react-dom/client';import Access from './Access.jsx';import './styles.css';createRoot(document.getElementById('root')).render(<React.StrictMode><Access/></React.StrictMode>);
+import React from 'react';import{createRoot}from'react-dom/client';import Access from './Access.jsx';import './styles.css';import '@fontsource-variable/inter';import './typography.css';createRoot(document.getElementById('root')).render(<React.StrictMode><Access/></React.StrictMode>);
