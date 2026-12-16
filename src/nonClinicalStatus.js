@@ -38,22 +38,43 @@ export function reasonsFor(stage, tables) {
   return (sampleReasons[stage] ?? []).map(([code, description]) => ({code, description}));
 }
 
-export function applyDisposition(state, ids, stage, reason, notes, activePath) {
-  const at = new Date().toLocaleString();
+// Stage queues span all source categories. Open queues use their own claim predicate.
+export function queueClaims(claims, stage, node) {
+  return claims.filter(c => c.stage === stage &&
+    (stage !== 'NC-Pending' || !node?.matches || node.matches(c)));
+}
+
+export function withQueueCounts(nodes, claims) {
+  return nodes.map(node => {
+    const result = {...node};
+    if (node.stage || node.matches) {
+      result.count = queueClaims(claims, node.stage ?? 'NC-Pending', node).length;
+    }
+    if (node.items) result.items = withQueueCounts(node.items, claims);
+    return result;
+  });
+}
+
+export function applyDisposition(state, targets, stage, reason, notes, activePath, reviewer) {
+  const at = new Date().toISOString();
   const text = notes.trim();
-  const event = {
-    at, stage, reasonCode: reason.code, reasonDescription: reason.description,
-    message: 'Changed status to ' + label(stage) + ': ' + reason.code + ' · ' + reason.description,
-  };
+  const ids = new Set(targets.map(c => c.id));
+  const claims = state.claims.map(c => {
+    if (!ids.has(c.id) || c.stage === stage) return c;
+    const event = {
+      at, previousStage:c.stage, stage, reviewer, notes:text,
+      reasonCode:reason.code, reasonDescription:reason.description,
+      message:label(c.stage) + ' → ' + label(stage),
+    };
+    return {
+      ...c, stage, errorCode:claimErrorCode(stage, reason.code),
+      statusReason:{code:reason.code,description:reason.description},
+      notes:text ? [...c.notes,{text,at:new Date(at).toLocaleString(),reviewer}] : c.notes,
+      history:[event,...c.history],
+    };
+  });
   return {
-    ...state,
+    ...state, claims, selected:[], page:1,
     ...(state.module === 'Generated' ? {} : {stage, activePath}),
-    selected: [], page: 1,
-    claims: state.claims.map(c => ids.has(c.id) ? {
-      ...c, stage, errorCode: claimErrorCode(stage, reason.code),
-      statusReason: {...reason},
-      notes: text ? [...c.notes, {text, at}] : c.notes,
-      history: [event, ...c.history],
-    } : c),
   };
 }

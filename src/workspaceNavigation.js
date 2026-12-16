@@ -90,13 +90,20 @@ function dataMiningTree() {
   for (const name of ['Interim Refund', 'Refund', 'Research']) {
     child(selection, name).stage = name;
   }
+  child(selection, 'Closed').stage = 'NC-Closed';
+  const qa = child(child(audit, 'QA'), 'Quality Assurance');
+  for (const name of ['QA Pending','QA Approved']) child(qa,name).stage = name;
   const hits = child(selection, 'Open/Case Hits');
+  hits.matches = () => true;
   const dups = child(hits, 'Dups');
   dups.items = ['Pure Dup', 'Diff Billed / Diff Paid', 'Corrected Billing'].map(name => child(dups, name));
+  for (const item of dups.items) item.matches = claim => claim.category === item.name;
+  dups.matches = claim => dups.items.some(item => item.matches(claim));
+  const overpaid = claim => Number(claim.paid) > Number(claim.billed);
   hits.items = [
     dups,
-    {name: 'Contract Compliance', breadcrumb: ['Contract Compliance'], items: [
-      {name: 'Paid Greater Than Billed', breadcrumb: ['Contract Compliance', 'Paid Greater Than Billed'], matches: claim => Number(claim.paid) > Number(claim.billed)},
+    {name: 'Contract Compliance', matches: claim => claim.category === 'Contract Compliance' || overpaid(claim), breadcrumb: ['Contract Compliance'], items: [
+      {name: 'Paid Greater Than Billed', breadcrumb: ['Contract Compliance', 'Paid Greater Than Billed'], matches: overpaid},
     ]},
   ];
   return [
