@@ -1,3 +1,4 @@
+import {destinations, reasonsFor, applyDisposition} from './nonClinicalStatus';
 
 import React,{useEffect,useMemo,useState} from 'react';
 import WorkspaceTree from './WorkspaceTree';
@@ -34,6 +35,38 @@ function Btn({children,onClick,Icon,primary=false,disabled=false,active=false}){
 function Chip({status}){return <span className="chip"><i/>{label(status)}</span>}
 function Analytics({data,open,toggle}){const providers=[...new Set(data.map(c=>c.provider))].sort((a,b)=>data.filter(c=>c.provider===b).length-data.filter(c=>c.provider===a).length).slice(0,5),pc=providers.map(n=>data.filter(c=>c.provider===n).length),types=[...new Set(data.map(c=>c.type))].sort(),tc=types.map(n=>data.filter(c=>c.type===n).length),max=Math.max(16,...pc),tm=Math.max(25,...tc);return <section className="analytics"><button className="collapse" onClick={toggle}>{open?'Collapse':'Expand'} <ChevronDown size={13}/></button>{open&&<div className="charts"><div><h4>Claims by Provider</h4><div className="bars">{providers.map((n,i)=><div className="bar-row" key={n}><span>{n}</span><div className="bar-track"><i className={i===0?'strong':''} style={{width:(pc[i]/max*100)+'%'}}/></div><b>{pc[i]}</b></div>)}</div><div className="axis"><span>0</span><span>{Math.round(max/4)}</span><span>{Math.round(max/2)}</span><span>{Math.round(max*3/4)}</span><span>{max}</span></div><div className="axis-caption">Claim count</div></div><div><h4>Claims by Bill Type</h4><small>Claim count</small><div className="columns">{types.map((n,i)=><div className="column" key={n}><div className="column-space"><b>{tc[i]}</b><i className={i===0?'strong':''} style={{height:(tc[i]/tm*100)+'%'}}/></div><span>{n}</span></div>)}</div></div></div>}</section>}
 function Popup({title,onClose,children,actions}){return <div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="popup" role="dialog" aria-label={title}><header><h3>{title}</h3><button onClick={onClose}><X size={18}/></button></header><section>{children}</section>{actions&&<footer>{actions}</footer>}</div></div>}
+function NonClinicalStatusDialog({count, onClose, onConfirm, getReasons}) {
+  const [stage, setStage] = useState('');
+  const [code, setCode] = useState('');
+  const [notes, setNotes] = useState('');
+  const options = stage ? getReasons(stage) : [];
+  const reason = options.find(option => option.code === code);
+  const valid = count > 0 && destinations.includes(stage) && !!reason;
+  function confirm() {
+    if (valid) onConfirm(stage, reason, notes);
+  }
+  return <Popup title="Change Status" onClose={onClose} actions={<>
+    <Btn onClick={onClose}>Cancel</Btn>
+    <Btn primary disabled={!valid} onClick={confirm}>Change Status</Btn>
+  </>}>
+    {count > 1 && <div className="form-field"><strong>{count} claims selected</strong></div>}
+    <label className="form-field">New Status *
+      <select required autoFocus value={stage} onChange={e=>{setStage(e.target.value);setCode('')}}>
+        <option value="" disabled>Select a status</option>
+        {destinations.map(value=><option key={value} value={value}>{label(value)}</option>)}
+      </select>
+    </label>
+    <label className="form-field">Reason / Code *
+      <select required disabled={!options.length} value={code} onChange={e=>setCode(e.target.value)}>
+        <option value="" disabled>{!stage ? 'Select a status first' : options.length ? 'Select a reason' : 'No reasons available'}</option>
+        {options.map(item=><option key={item.code} value={item.code}>{item.code} · {item.description}</option>)}
+      </select>
+    </label>
+    <label className="form-field">Notes (optional)
+      <textarea rows={4} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Add reviewer comments"/>
+    </label>
+  </Popup>
+}
 function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 export default function App({workspace,storageSolution=workspace?.solution,onLogout,user}){
 const cols = workspace?.lifecycle === 'Post-Pay' ? postPayColumns : allColumns;
@@ -78,7 +111,15 @@ function applyColumnFilter(key,values){setColumnFilters(p=>{const next={...p};if
 const pmax=Math.max(1,Math.ceil(records.length/s.perPage)),page=Math.min(pmax,s.page),view=records.slice((page-1)*s.perPage,page*s.perPage),visibleColumns=cols.filter(c=>!s.hidden.includes(c[0]));
 const chartData=records;
 function openClaim(id,tab='AI Audit Overview'){change({claimId:id,tab,duplicate:321});window.scrollTo(0,0)}
-function statusDialog(){if(!claim&&!s.selected.length){flash('Select at least one claim');return}const targets=claim?[claim]:s.claims.filter(c=>s.selected.includes(c.id));
+const isDataMining = workspace?.solution === 'Non-Clinical (Data Mining)';
+function changeDisposition(stage, reason, notes) {
+  const ids = new Set(claim ? [claim.id] : s.selected);
+  const activePath = navigation.find(label(stage))?.path ?? navigation.find(s.queue)?.path;
+  setS(prev=>applyDisposition(prev, ids, stage, reason, notes, activePath));
+  setModal('');
+  flash('Moved ' + ids.size + (ids.size === 1 ? ' claim' : ' claims') + ' to ' + label(stage));
+}
+function statusDialog(){if(!claim&&!s.selected.length){flash('Select at least one claim');return}if(isDataMining){setModal('disposition');return}const targets=claim?[claim]:s.claims.filter(c=>s.selected.includes(c.id));
   const codes=new Set(targets.map(c=>c.errorCode));
   setMixedCodes(codes.size>1);
   setErrorCode(codes.size===1 ? targets[0].errorCode : '');
@@ -119,6 +160,8 @@ s.tab==='Supporting Documents'?<><h3>Supporting Documents</h3><p className="mute
 {modal==='columns'&&<Popup title="Column Settings" onClose={()=>setModal('')} actions={<><Btn onClick={()=>change({hidden:[]})}>Show All</Btn><Btn primary onClick={()=>setModal('')}>Done</Btn></>}><p className="muted">Select visible columns. Your preference is saved automatically.</p><div className="checkboxes">{cols.map(([k,n])=><label key={k}><input type="checkbox" checked={!s.hidden.includes(k)} onChange={e=>change({hidden:e.target.checked?s.hidden.filter(x=>x!==k):[...s.hidden,k]})}/>{n}</label>)}</div></Popup>}
 {modal==='lookup'&&<ClaimLookup claims={s.claims} onClose={()=>setModal('')} onOpen={id=>{setModal('');openClaim(id)}}/>}
 {filterColumn&&<ColumnFilter key={filterColumn[0]} column={filterColumn} anchor={filterColumn[2]} rows={queueRecords} filters={columnFilters} onClose={()=>setFilterColumn(null)} onApply={values=>applyColumnFilter(filterColumn[0],values)} onSort={direction=>{change({sort:[filterColumn[0],direction],page:1});setFilterColumn(null)}}/>}
+{modal==='disposition'&&<NonClinicalStatusDialog count={claim?1:s.selected.length}
+  onClose={()=>setModal('')} onConfirm={changeDisposition} getReasons={reasonsFor}/>}
 {modal==='status'&&<Popup title="Change Claim Status" onClose={()=>setModal('')} actions={<><Btn onClick={()=>setModal('')}>Cancel</Btn><Btn primary onClick={moveClaims}>Save Status</Btn></>}><label className="form-field">Destination<select value={newStage} onChange={e=>setNewStage(e.target.value)}>{statuses.map(st=><option key={st} value={st}>{label(st)}</option>)}</select></label>{newStage!=='NC-Pending'&&<label className="form-field">Error Code (optional)<input className="full-input" value={errorCode} onChange={e=>setErrorCode(e.target.value)} placeholder={mixedCodes?'Leave blank to keep individual codes':'Enter error code'}/></label>}<label className="form-field">Review reason<textarea rows="4" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reviewer comments or disposition..."/></label></Popup>}
 {modal==='note'&&<Popup title="Add Reviewer Note" onClose={()=>setModal('')} actions={<><Btn onClick={()=>setModal('')}>Cancel</Btn><Btn primary disabled={!note.trim()} onClick={()=>{setS(p=>({...p,claims:p.claims.map(c=>c.id===claim.id?{...c,notes:[...c.notes,{text:note,at:new Date().toLocaleString()}],history:[{message:'Reviewer note added',at:new Date().toLocaleString()},...c.history]}:c)}));setModal('');flash('Note saved')}}>Save Note</Btn></>}><textarea className="full-input" rows="6" value={note} onChange={e=>setNote(e.target.value)} placeholder="Enter review notes"/></Popup>}
 {modal==='doc'&&<Popup title="Supporting Document Preview" onClose={()=>setModal('')}><div className="document-preview"><FileText size={35}/><h3>Demonstration document</h3><p>Claim #{claim?.id} · {claim?.member}</p><p>Provider: {claim?.provider}</p><p>Fictional placeholder only. No actual PHI is stored.</p></div></Popup>}

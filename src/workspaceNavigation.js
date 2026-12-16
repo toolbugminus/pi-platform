@@ -87,6 +87,9 @@ function dataMiningTree() {
   const child = (parent, name) => parent.items.find(node => node.name === name);
   const audit = child(root, 'Audit');
   const selection = child(audit, 'Selection');
+  for (const name of ['Interim Refund', 'Refund', 'Research']) {
+    child(selection, name).stage = name;
+  }
   const hits = child(selection, 'Open/Case Hits');
   const dups = child(hits, 'Dups');
   dups.items = ['Pure Dup', 'Diff Billed / Diff Paid', 'Corrected Billing'].map(name => child(dups, name));
@@ -160,9 +163,10 @@ export function workspaceNavigation(solution) {
       return {...target, queue: name};
     }
     if (node.matches || categories.includes(name)) return {...target, queue: name, stage: 'NC-Pending'};
-    if (stageByName[name]) {
+    const stage = node.stage ?? stageByName[name];
+    if (stage) {
       const queue = categories.includes(currentQueue) || find(currentQueue)?.matches ? currentQueue : defaultQueue;
-      return {...target, queue, stage: stageByName[name]};
+      return {...target, queue, stage};
     }
     // Structural nodes have no data route. Keep the last connected queue.
     return {activePath: path, module: 'Claims'};
