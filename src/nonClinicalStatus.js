@@ -1,24 +1,8 @@
 import {label, statuses} from './data';
 import {claimErrorCode} from './gridModel';
 
-// Synthetic demonstration rows. Replace this lookup with the status master table adapter.
+// Temporary reasons for transitions outside the four managed tables.
 const sampleReasons = {
-  'NC-Closed': [
-    ['CL01', 'Review complete, no further action'],
-    ['CL02', 'Duplicate investigation'],
-  ],
-  'Interim Refund': [
-    ['IR01', 'Partial refund confirmed'],
-    ['IR02', 'Remaining balance under review'],
-  ],
-  Refund: [
-    ['RF01', 'Duplicate payment confirmed'],
-    ['RF02', 'Payment exceeds billed amount'],
-  ],
-  Research: [
-    ['RS01', 'Additional documentation needed'],
-    ['RS02', 'Payment history requires verification'],
-  ],
   'NC-Pending': [
     ['PN01', 'Reopen for review'],
     ['PN02', 'New information received'],
@@ -47,7 +31,10 @@ const sampleReasons = {
 
 export const destinations = [...new Set(['NC-Closed', 'Interim Refund', 'Refund', 'Research', ...statuses])];
 
-export function reasonsFor(stage) {
+export function reasonsFor(stage, tables) {
+  if (tables?.[stage]) {
+    return tables[stage].filter(row=>row.active).map(({code,description})=>({code,description}));
+  }
   return (sampleReasons[stage] ?? []).map(([code, description]) => ({code, description}));
 }
 
