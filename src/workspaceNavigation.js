@@ -81,6 +81,28 @@ function cobTemplate() {
 ];
 }
 
+function dataMiningTree() {
+  // Reuse unchanged subtrees from a private copy, never from another workspace.
+  const root = cobTemplate()[0];
+  const child = (parent, name) => parent.items.find(node => node.name === name);
+  const audit = child(root, 'Audit');
+  const selection = child(audit, 'Selection');
+  const hits = child(selection, 'Open/Case Hits');
+  const dups = child(hits, 'Dups');
+  dups.items = ['Pure Dup', 'Diff Billed / Diff Paid', 'Corrected Billing'].map(name => child(dups, name));
+  hits.items = [
+    dups,
+    {name: 'Contract Compliance', breadcrumb: ['Contract Compliance'], items: [
+      {name: 'Paid Greater Than Billed', breadcrumb: ['Contract Compliance', 'Paid Greater Than Billed'], matches: claim => Number(claim.paid) > Number(claim.billed)},
+    ]},
+  ];
+  return [
+    {name: 'Pre-Audit'},
+    {name: 'Audit', items: [selection, child(audit, 'QA')]},
+    child(root, 'Submitted'),
+  ];
+}
+
 export const identificationQueues = ['Positive CMS Validation', 'Positive COM Validation'];
 const stageByName = {
   Closed: 'NC-Closed', Refund: 'NC-Findings', Research: 'NC-Hold',
@@ -88,7 +110,10 @@ const stageByName = {
 };
 const defaultQueue = 'Diff Billed / Diff Paid';
 export const configurations = {
-  'Non-Clinical (Data Mining)': {tree: cobTemplate(), defaultQueue},
+  'Non-Clinical (Data Mining)': {
+    tree: dataMiningTree(), defaultQueue,
+    migratePath: path => path.replace(/^COB \/ C&D > /, '').replace(/^Pre Audit$/, 'Pre-Audit'),
+  },
   DRG: {tree: cobTemplate(), defaultQueue},
   COB: {tree: cobTemplate(), defaultQueue: 'Positive CMS Validation'},
   FWA: {tree: cobTemplate(), defaultQueue},
@@ -117,9 +142,10 @@ export function workspaceNavigation(solution) {
   const defaults = {queue: start.name, activePath: start.path, expanded};
   function restore(saved) {
     const queue = find(saved.queue);
-    if (!queue) return defaults;
-    const active = paths.get(saved.activePath) ?? queue;
-    const previous = saved.expanded;
+    if (!queue) return config.migratePath ? {...defaults, stage: 'NC-Pending'} : defaults;
+    const migrate = path => config.migratePath && typeof path === 'string' ? config.migratePath(path) : path;
+    const active = paths.get(migrate(saved.activePath)) ?? queue;
+    const previous = Array.isArray(saved.expanded) ? saved.expanded.map(migrate) : saved.expanded;
     // Legacy workspaces stored bare labels instead of full paths.
     const open = !Array.isArray(previous) ? expanded :
       previous.every(x => typeof x === 'string' && !x.includes(' > '))
@@ -133,13 +159,13 @@ export function workspaceNavigation(solution) {
     if (intakeQueues.includes(name) || identificationQueues.includes(name)) {
       return {...target, queue: name};
     }
-    if (categories.includes(name)) return {...target, queue: name, stage: 'NC-Pending'};
+    if (node.matches || categories.includes(name)) return {...target, queue: name, stage: 'NC-Pending'};
     if (stageByName[name]) {
-      const queue = categories.includes(currentQueue) ? currentQueue : defaultQueue;
+      const queue = categories.includes(currentQueue) || find(currentQueue)?.matches ? currentQueue : defaultQueue;
       return {...target, queue, stage: stageByName[name]};
     }
     // Structural nodes have no data route. Keep the last connected queue.
     return {activePath: path, module: 'Claims'};
   }
-  return {nodes, paths, defaults, restore, select};
+  return {nodes, paths, defaults, restore, select, find};
 }
